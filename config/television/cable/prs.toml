@@ -1,0 +1,42 @@
+# This repo's open PRs, for a pane under jjui: `prs pane` keeps it open and fresh.
+# Here: this workspace's stack. To review: PRs that ask for your review. All: every open PR.
+
+[metadata]
+name = "prs"
+description = "Open PRs: this workspace's, waiting on you, or all"
+requirements = ["gh", "jq", "jj", "hc", "tuicr"]
+
+[source]
+command = [
+  { name = "Here", run = "~/dotfiles/config/television/scripts/prs rows here" },
+  { name = "To review", run = "~/dotfiles/config/television/scripts/prs rows review" },
+  { name = "All", run = "~/dotfiles/config/television/scripts/prs rows all" },
+]
+ansi = true
+no_sort = true
+output = "{strip_ansi|split: :0}"
+
+[keybindings]
+enter = "actions:review"
+ctrl-o = "actions:web"
+alt-m = "actions:merge"
+
+[actions.review]
+description = "Review the PR in tuicr, in a new tab"
+command = "~/dotfiles/config/television/scripts/prs review '{strip_ansi|split: :0}'"
+mode = "fork"
+
+[actions.web]
+description = "Open the PR in the browser"
+command = "~/dotfiles/config/television/scripts/prs web '{strip_ansi|split: :0}'"
+mode = "fork"
+
+[actions.merge]
+description = "Rebase-merge the PR, then jj sync"
+command = "~/dotfiles/config/television/scripts/prs merge '{strip_ansi|split: :0}'"
+mode = "execute"
+
+# tv can't hide its input bar; keep it to its header and the typed filter.
+[ui.input_bar]
+border_type = "none"
+prompt = ""
