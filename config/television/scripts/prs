@@ -1,0 +1,116 @@
+#!/usr/bin/env bash
+# Rows and actions for the tv prs channel: this repo's open PRs, in a pane under jjui. Run it from
+# inside the repo, in herdr-app.
+set -euo pipefail
+
+usage() {
+  echo "usage: prs pane | prs rows here|review|all | prs review|web|merge <#n>" >&2
+  exit 2
+}
+
+# gh finds the repo through git, but only the default jj workspace has a .git directory.
+gh() {
+  GIT_DIR="$(jj --ignore-working-copy git root)" command gh "$@"
+}
+
+# Keeps the channel open in its pane: quitting tv, or an action that closes it, starts it again.
+cmd_pane() {
+  while tv prs --watch 60 --no-preview --no-remote --no-help-panel --no-status-bar; do :; done
+}
+
+# Prints "#n  title  +a −d  checks  review  age  draft", coloured. here lists this workspace's
+# stack newest first, as jjui does; the others list newest PRs first.
+cmd_rows() {
+  local scope="$1"
+  local args=(--state open --limit 100
+    --json "number,title,headRefName,additions,deletions,isDraft,createdAt,reviewDecision,statusCheckRollup")
+  local stack="[]"
+
+  case "${scope}" in
+    here)
+      stack="$(jj log --ignore-working-copy --no-graph -r 'trunk()..@' \
+        -T 'local_bookmarks.map(|b| b.name() ++ "\n").join("")' | jq -R . | jq -s .)"
+      ;;
+    review) args+=(--search "review-requested:@me") ;;
+    all) ;;
+    *) usage ;;
+  esac
+
+  gh pr list "${args[@]}" | jq -r --arg scope "${scope}" --argjson stack "${stack}" '
+    def pad($n): (. + (" " * $n))[:$n];
+    def dim: "\u001b[2m\(.)\u001b[0m";
+    def checks:
+      if length == 0 then "·" | dim
+      elif any(.[]; (.conclusion // .state) | IN("FAILURE", "ERROR", "CANCELLED", "TIMED_OUT")) then "\u001b[31m●\u001b[0m"
+      elif any(.[]; (.status // "COMPLETED") != "COMPLETED") then "\u001b[33m●\u001b[0m"
+      else "\u001b[32m●\u001b[0m" end;
+    def review:
+      if . == "APPROVED" then "\u001b[32m\("approved" | pad(8))\u001b[0m"
+      elif . == "CHANGES_REQUESTED" then "\u001b[31m\("changes" | pad(8))\u001b[0m"
+      elif . == "REVIEW_REQUIRED" then "\u001b[33m\("review" | pad(8))\u001b[0m"
+      else "·" | pad(8) | dim end;
+    def age:
+      (now - (.createdAt | fromdateiso8601)) as $s
+      | if $s < 3600 then "\($s / 60 | floor)m" elif $s < 86400 then "\($s / 3600 | floor)h" else "\($s / 86400 | floor)d" end;
+    def empty_note:
+      {here: "No open PRs from this workspace", review: "Nothing waiting for your review", all: "No open PRs"}[$scope];
+
+    (if $scope == "here"
+      then map(.headRefName as $b | select($b | IN($stack[])) | .stack = ($stack | index($b))) | sort_by(.stack)
+      else . end) as $prs
+    | if ($prs | length) == 0 then "\(empty_note) · ctrl-s: next list" | dim
+      else $prs[]
+        | "#\(.number | tostring | pad(5)) \(.title | if length > 40 then .[:39] + "…" else . end | pad(40)) "
+          + "\("+\(.additions) −\(.deletions)" | pad(10) | dim) \(.statusCheckRollup | checks) "
+          + "\(.reviewDecision | review) \(age | pad(4) | dim)\(if .isDraft then " draft" | dim else "" end)"
+      end'
+}
+
+# Opens tuicr on the PR in a new tab of this space. The tab closes when tuicr quits.
+cmd_review() {
+  local space tab
+
+  space="$(hc get "${HC_TERMINAL_ID:?run prs from herdr-app}" --json | jq -r '.labels["herdr.space"]')"
+  tab="tb$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')"
+
+  hc run --bg --keep --no-parent --cwd "${PWD}" \
+    --label "herdr.space=${space}" --label "herdr.tab=${tab}" -- tuicr pr "$1" >/dev/null
+
+  # herdr-app adopts the tab in the background; show it once it exists. Without herdr-app (a
+  # devbox), the tab waits there.
+  command -v herdr-app >/dev/null || return 0
+  for _ in {1..10}; do
+    herdr-app do tab.select --id "${tab}" >/dev/null 2>&1 && return 0
+    sleep 0.2
+  done
+}
+
+cmd_web() {
+  gh pr view "$1" --web >/dev/null 2>&1
+}
+
+cmd_merge() {
+  local answer
+
+  read -r -p "Rebase-merge #$1? [y/N] " answer
+  [[ "${answer}" =~ ^[Yy]$ ]] || return 0
+
+  gh pr merge --rebase "$1"
+  jj sync
+  read -r -p "Press enter to go back." _ || true
+}
+
+case "${1:-}" in
+  pane) cmd_pane ;;
+  rows)
+    [[ $# -eq 2 ]] || usage
+    cmd_rows "$2"
+    ;;
+  review | web | merge)
+    [[ $# -eq 2 ]] || usage
+    # The empty-list note is a row too; its actions do nothing.
+    [[ "${2#\#}" =~ ^[0-9]+$ ]] || exit 0
+    "cmd_$1" "${2#\#}"
+    ;;
+  *) usage ;;
+esac
