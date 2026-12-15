@@ -34,7 +34,7 @@ mode = "fork"
 [actions.merge]
 description = "Rebase-merge the PR, then jj sync"
 command = "~/dotfiles/config/television/scripts/prs merge '{strip_ansi|split: :0}'"
-mode = "execute"
+mode = "fork"
 
 # tv can't hide its input bar; keep it to its header and the typed filter.
 [ui.input_bar]
