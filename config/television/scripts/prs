@@ -99,8 +99,20 @@ with_terminal() {
   stty "${tty_state}"
 }
 
+# Over SSH there's no browser here (fish sets BROWSER=echo): show the link for the local terminal
+# to open on click.
 cmd_web() {
-  gh pr view "$1" --web >/dev/null 2>&1
+  if [[ "${BROWSER:-}" != echo ]]; then
+    gh pr view "$1" --web >/dev/null 2>&1
+    return
+  fi
+
+  with_terminal show_url "$1"
+}
+
+show_url() {
+  gh pr view "$1" --json url --jq .url &&
+    read -r -p "Click the link, then press enter to go back." _
 }
 
 cmd_merge() {
