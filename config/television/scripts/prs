@@ -119,14 +119,33 @@ cmd_merge() {
   with_terminal merge "$1"
 }
 
+# gh pr merge can't merge a PR in a stack; GitHub's async merge can, and takes the open PRs below
+# it too. It runs in the background, so poll until it ends.
 merge() {
-  local answer
+  local answer result status uuid
+  local url="repos/{owner}/{repo}/pulls/$1/merge-async"
+  local version=(-H "X-GitHub-Api-Version: 2026-03-10")
 
-  read -r -p "Rebase-merge #$1? [y/N] " answer
+  read -r -p "Rebase-merge #$1, and any open PRs below it in its stack? [y/N] " answer
   [[ "${answer}" =~ ^[Yy]$ ]] || return 0
 
-  gh pr merge --rebase "$1" &&
-    jj sync &&
+  result="$(gh api -X PUT "${version[@]}" "${url}" -f merge_method=rebase)" || return 1
+  status="$(jq -r .status <<<"${result}")"
+  uuid="$(jq -r '.details.uuid // ""' <<<"${result}")"
+
+  while [[ "${status}" == pending ]]; do
+    echo "Merging…"
+    sleep 2
+    result="$(gh api "${version[@]}" "${url}/${uuid}")" || return 1
+    status="$(jq -r .status <<<"${result}")"
+  done
+
+  echo "${status}: $(jq -r '.details.message // ""' <<<"${result}")"
+  case "${status}" in
+    merged) jj sync ;;
+    enqueued) ;;
+    *) return 1 ;;
+  esac &&
     read -r -p "Press enter to go back." _
 }
 
