@@ -85,19 +85,37 @@ cmd_review() {
   done
 }
 
+# tv 0.15.9 runs fork actions in its own raw, full-screen terminal. Hand a normal one to an action
+# that prompts, then give tv its own back: tv redraws and stays where it was.
+with_terminal() {
+  local tty_state
+
+  tty_state="$(stty -g)"
+  printf '\e[?1049l\e[H\e[2J'
+  stty sane
+
+  "$@" || read -r -p "Failed. Press enter to go back." _ || true
+
+  stty "${tty_state}"
+}
+
 cmd_web() {
   gh pr view "$1" --web >/dev/null 2>&1
 }
 
 cmd_merge() {
+  with_terminal merge "$1"
+}
+
+merge() {
   local answer
 
   read -r -p "Rebase-merge #$1? [y/N] " answer
   [[ "${answer}" =~ ^[Yy]$ ]] || return 0
 
-  gh pr merge --rebase "$1"
-  jj sync
-  read -r -p "Press enter to go back." _ || true
+  gh pr merge --rebase "$1" &&
+    jj sync &&
+    read -r -p "Press enter to go back." _
 }
 
 case "${1:-}" in
