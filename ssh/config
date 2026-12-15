@@ -4,3 +4,6 @@ Host github.com
     IdentityFile ~/.ssh/id_ed25519_github_2026
     IdentitiesOnly yes
     AddKeysToAgent yes
+
+Host *
+    IPQoS none
