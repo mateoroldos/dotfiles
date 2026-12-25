@@ -46,3 +46,4 @@ run = [
 
 [dotfiles]
 "~/.ssh/config" = { source = "ssh/config" }
+"~/.claude/settings.json/shared" = { source = "claude/settings.json", merge = true }
