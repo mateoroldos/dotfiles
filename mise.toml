@@ -31,6 +31,10 @@ login_shell = "/usr/bin/fish"
 root = "config"
 target = "~/.config"
 
+[dotfile_groups.pi_themes]
+root = "pi/themes"
+target = "~/.pi/agent/themes"
+
 [tasks.bootstrap]
 run = [
   # Owns :443 for *.localhost. Without it the proxy is started ad-hoc by whichever
@@ -45,5 +49,6 @@ run = [
 ]
 
 [dotfiles]
+"~/.pi/agent/settings.json/shared" = { source = "pi/settings.json", merge = true }
 "~/.ssh/config" = { source = "ssh/config" }
 "~/.claude/settings.json/shared" = { source = "claude/settings.json", merge = true }
