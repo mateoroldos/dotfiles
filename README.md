@@ -56,3 +56,18 @@ After `mise upgrade`, restart the service so it picks up the new binary:
 ```sh
 sudo systemctl restart portless
 ```
+
+## Open a T3 checkout in Neovim
+
+On the laptop, run `mise -E desktop dotfiles apply` and sign back into Niri.
+For remote checkouts, connect Herdr to the machine named `devbox`.
+
+In T3, add a project action under Settings → Projects → Actions:
+
+```fish
+herdr-core run --bg --rm --label t3vim=open true
+```
+
+Bind the action to Ctrl+Alt+V under Settings → Keybindings.
+The command starts a short-lived terminal so Herdr reports the checkout and machine to the laptop.
+The listener focuses the matching Neovim space or opens one. Close the space when finished.
