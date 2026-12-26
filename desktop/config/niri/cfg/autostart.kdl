@@ -2,3 +2,4 @@
 // https://docs.noctalia.dev/noctalia/compositor-settings/niri/
 
     spawn-at-startup "noctalia"
+    spawn-sh-at-startup "exec fish ~/.config/herdr-app/t3-nvim.fish"
